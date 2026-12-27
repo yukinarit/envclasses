@@ -133,6 +133,26 @@ def test_envclass_tuple():
         assert h.tuple_two == (1, 2.0)
 
 
+def test_envclass_variable_length_tuple(monkeypatch):
+    @envclass
+    @dataclass
+    class Config:
+        retries: tuple[float, ...] = (0.1, 0.5, 2.0)
+        ports: Tuple[int, ...] = ()
+
+    config = Config()
+    monkeypatch.setenv('ENV_RETRIES', '[1, 2]')
+    monkeypatch.setenv('ENV_PORTS', '["80", "443", "8080"]')
+    load_env(config)
+    assert config.retries == (1.0, 2.0)
+    assert all(isinstance(delay, float) for delay in config.retries)
+    assert config.ports == (80, 443, 8080)
+
+    monkeypatch.setenv('ENV_RETRIES', '[]')
+    load_env(config)
+    assert config.retries == ()
+
+
 def test_envclass_nested():
     @envclass
     @dataclass
