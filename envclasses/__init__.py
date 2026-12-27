@@ -227,9 +227,14 @@ def _load_tuple(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> No
         return
 
     lst = yaml.safe_load(s)
-    if len(lst) != len(element_types):
-        raise InvalidNumberOfElement(f"expected={len(element_types)} actual={len(lst)}")
-    tpl = tuple(element_type(e) for e, element_type in zip(lst, element_types))
+    if len(element_types) == 2 and element_types[1] is Ellipsis:
+        if not isinstance(lst, list):
+            raise LoadEnvError(f"Expected a YAML sequence for {name}")
+        tpl = tuple(element_types[0](e) for e in lst)
+    else:
+        if len(lst) != len(element_types):
+            raise InvalidNumberOfElement(f"expected={len(element_types)} actual={len(lst)}")
+        tpl = tuple(element_type(e) for e, element_type in zip(lst, element_types))
     setattr(obj, f.name, tpl)
 
 
