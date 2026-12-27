@@ -4,7 +4,8 @@ from pathlib import Path
 from typing import List, Tuple, Dict, Optional
 
 from dataclasses import dataclass, fields, field
-from envclasses import envclass, load_env, is_enum, is_dict, InvalidNumberOfElement
+import pytest
+from envclasses import envclass, load_env, is_enum, is_dict, InvalidNumberOfElement, LoadEnvError
 
 basedir = Path(__file__).parent
 
@@ -151,6 +152,20 @@ def test_envclass_variable_length_tuple(monkeypatch):
     monkeypatch.setenv('ENV_RETRIES', '[]')
     load_env(config)
     assert config.retries == ()
+
+
+@pytest.mark.parametrize('value', ['"8080"', '{123: 45}', '8080', 'null'])
+def test_variable_length_tuple_requires_sequence(monkeypatch, value):
+    @envclass
+    @dataclass
+    class Config:
+        ports: Tuple[int, ...] = (9000,)
+
+    config = Config()
+    monkeypatch.setenv('ENV_PORTS', value)
+    with pytest.raises(LoadEnvError, match='ENV_PORTS'):
+        load_env(config)
+    assert config.ports == (9000,)
 
 
 def test_envclass_nested():
