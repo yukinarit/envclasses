@@ -173,8 +173,8 @@ def envclass(_cls: Type[T]) -> Type[T]:
                     _load_dict(self, f, prefix, f_type)
                 elif is_enum(f_type):
                     _load_enum(self, f, prefix, f_type)
-                elif is_str(f_type) or f_type is Decimal:
-                    _load_from_string(self, f, prefix, f_type)
+                elif is_str(f_type):
+                    _load_str(self, f, prefix, f_type)
                 else:
                     _load_other(self, f, prefix, f_type)
 
@@ -272,9 +272,9 @@ def _load_enum(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> Non
             continue
 
 
-def _load_from_string(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> None:
+def _load_str(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> None:
     """
-    Use the original text so YAML cannot round Decimal values through float.
+    Override str values by environment variables.
     """
     name = f"{prefix.upper()}{f.name.upper()}"
     typ: Type = cast(Type, f_type or f.type)
@@ -292,7 +292,14 @@ def _load_other(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> No
     name = f"{prefix.upper()}{f.name.upper()}"
     typ: Type = cast(Type, f_type or f.type)
     try:
-        yml = yaml.safe_load(os.environ[name])
+        if typ is Decimal:
+            # Read quoted or plain scalar text before YAML can round it to a float.
+            node = yaml.compose(os.environ[name], Loader=yaml.SafeLoader)
+            if not isinstance(node, yaml.ScalarNode):
+                raise LoadEnvError(f"Expected a decimal scalar for {name}")
+            yml = node.value
+        else:
+            yml = yaml.safe_load(os.environ[name])
         setattr(obj, f.name, _to_value(yml, typ))
     except KeyError:
         pass
