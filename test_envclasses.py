@@ -1,5 +1,6 @@
 import enum
 import os
+from decimal import Decimal
 from pathlib import Path
 from typing import List, Tuple, Dict, Optional
 
@@ -35,6 +36,21 @@ def test_envclass_primitive():
     assert h.b is False
     assert isinstance(h, Hoge)
     assert hid == id(h)
+
+
+def test_envclass_decimal(monkeypatch):
+    @envclass
+    @dataclass
+    class Price:
+        amount: Decimal
+        discount: Optional[Decimal] = None
+
+    price = Price(amount=Decimal('0'))
+    monkeypatch.setenv('ENV_AMOUNT', '123456789.1234567890')
+    monkeypatch.setenv('ENV_DISCOUNT', '0.10')
+    load_env(price)
+    assert price.amount.as_tuple() == Decimal('123456789.1234567890').as_tuple()
+    assert price.discount.as_tuple() == Decimal('0.10').as_tuple()
 
 
 def test_envclass_enum():

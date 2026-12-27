@@ -30,6 +30,7 @@ Calling `load_env` will change the value from `10` to `100` on `foo.v`.
 ### Supported types
 
 * Primitives (int, float, str, bool)
+* Decimal numbers (`decimal.Decimal`)
 * Containers (List, Tuple, Dict)
 
 >>> from typing import List, Dict
@@ -84,6 +85,7 @@ import functools
 import logging
 import os
 from dataclasses import Field, fields
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Type, TypeVar, Union, cast, get_type_hints
 
 import yaml
@@ -171,8 +173,8 @@ def envclass(_cls: Type[T]) -> Type[T]:
                     _load_dict(self, f, prefix, f_type)
                 elif is_enum(f_type):
                     _load_enum(self, f, prefix, f_type)
-                elif is_str(f_type):
-                    _load_str(self, f, prefix, f_type)
+                elif is_str(f_type) or f_type is Decimal:
+                    _load_from_string(self, f, prefix, f_type)
                 else:
                     _load_other(self, f, prefix, f_type)
 
@@ -270,9 +272,9 @@ def _load_enum(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> Non
             continue
 
 
-def _load_str(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> None:
+def _load_from_string(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> None:
     """
-    Override str values by environment variables.
+    Use the original text so YAML cannot round Decimal values through float.
     """
     name = f"{prefix.upper()}{f.name.upper()}"
     typ: Type = cast(Type, f_type or f.type)
