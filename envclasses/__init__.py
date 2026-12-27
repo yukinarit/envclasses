@@ -30,6 +30,7 @@ Calling `load_env` will change the value from `10` to `100` on `foo.v`.
 ### Supported types
 
 * Primitives (int, float, str, bool)
+* Decimal numbers (`decimal.Decimal`)
 * Containers (List, Tuple, Dict)
 
 >>> from typing import List, Dict
@@ -84,6 +85,7 @@ import functools
 import logging
 import os
 from dataclasses import Field, fields
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Type, TypeVar, Union, cast, get_type_hints
 
 import yaml
@@ -290,7 +292,14 @@ def _load_other(obj, f: Field, prefix: str, f_type: Optional[Type] = None) -> No
     name = f"{prefix.upper()}{f.name.upper()}"
     typ: Type = cast(Type, f_type or f.type)
     try:
-        yml = yaml.safe_load(os.environ[name])
+        if typ is Decimal:
+            # Read quoted or plain scalar text before YAML can round it to a float.
+            node = yaml.compose(os.environ[name], Loader=yaml.SafeLoader)
+            if not isinstance(node, yaml.ScalarNode):
+                raise LoadEnvError(f"Expected a decimal scalar for {name}")
+            yml = node.value
+        else:
+            yml = yaml.safe_load(os.environ[name])
         setattr(obj, f.name, _to_value(yml, typ))
     except KeyError:
         pass
